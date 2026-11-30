@@ -28,3 +28,19 @@ RUN set -e; \
     sed -i -E 's/^REFRESH_INTERVAL_MAX = 120$/REFRESH_INTERVAL_MAX = 600/; s/^_MINUTE_REFRESH_INTERVAL_MAX = 120$/_MINUTE_REFRESH_INTERVAL_MAX = 600/' \
         /app/app/services/minute_refresh.py /app/app/services/preferences.py; \
     grep -nE 'INTERVAL_MAX = 600' /app/app/services/minute_refresh.py /app/app/services/preferences.py
+
+# 打开「稳态增量轮」（2026-11-30）。
+# 背景：_select_mode() 要求当日分区覆盖滞后 ≤ _REPAIR_LAG_MINUTES(3.0 分钟) 才走 increment，
+# 而落盘间隔 300s(5 根) → 每轮开始时 lag 恒 4.1~5.1 分钟 > 3.0，增量分支永远进不去，
+# 27 轮连跑全是「全天修复」（每轮 1.2M 根 / 39MB）。
+# 改法：lag 阈值 3.0 → 6.0（300s 间隔上限实测 lag ≤5.1 分钟，留 0.9 分钟余量），
+#       增量取数根数 3 → 7（覆盖 6 分钟滞后还需 1 根余量，少取会每轮固定漏 2 根）。
+# 只降 payload，请求数不变（TDX 无全市场分钟端点，仍是 1 请求/标的）。
+# 守卫：函数定位失败 / 默认值不是 3 时构建当场失败，禁止静默失效。
+RUN set -e; \
+    grep -qE '^_REPAIR_LAG_MINUTES = 3\.0$' /app/app/services/minute_refresh.py \
+      || { echo "guard failed: _REPAIR_LAG_MINUTES = 3.0 不见了"; exit 1; }; \
+    sed -i -E 's/^_REPAIR_LAG_MINUTES = 3\.0$/_REPAIR_LAG_MINUTES = 6.0/' /app/app/services/minute_refresh.py; \
+    /app/.venv/bin/python -c "import re,pathlib; p=pathlib.Path('/app/app/services/kline_sync.py'); s=p.read_text(); i=s.index('def fetch_intraday_custom_latest('); h,t=s[:i],s[i:]; n=re.subn(r'count: int = 3,', 'count: int = 7,', t, count=1); assert n[1]==1, 'guard failed: fetch_intraday_custom_latest 里找不到 count: int = 3,'; p.write_text(h+n[0])"; \
+    grep -nE '^_REPAIR_LAG_MINUTES = 6\.0$' /app/app/services/minute_refresh.py; \
+    grep -nA5 'def fetch_intraday_custom_latest(' /app/app/services/kline_sync.py | grep -E 'count: int = 7,'

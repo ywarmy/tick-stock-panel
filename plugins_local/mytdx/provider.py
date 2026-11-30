@@ -460,7 +460,7 @@ class MytdxProvider:
         )
         return df
 
-    def get_intraday_latest(self, count: int = 3, symbols: list[str] | None = None) -> pl.DataFrame:
+    def get_intraday_latest(self, count: int = 7, symbols: list[str] | None = None) -> pl.DataFrame:
         """稳态增量轮：只取每只标的最新 count 根 1m K（服务端 _select_mode 的 increment 分支）。
 
         与全天修复轮的差别只在 payload：TDX 没有全市场分钟端点，请求数仍 = 标的数
