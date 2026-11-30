@@ -51,7 +51,8 @@ docker exec -w /app TickFlow_Stock_Panel /app/.venv/bin/python /scripts_local/im
 | 日K | `local_kline`（自建插件） | 直读 `/hostkline/adj_*.csv`，零网络 |
 | 实时行情（**全市场**） | `mytdx`（自建插件） | 本地 enriched 代码表 + 0x054C，80 只/批，5,114 只约 2s |
 | 分钟K（单只） | `mytdx` | 0x052D 逐标的，单只最多 9600 根 |
-| 全量分钟 | `mytdx` | `get_intraday_batch`，N 个独立会话（默认 3）并发 0x052D，5,538 只约 55s |
+| 全量分钟（修复轮） | `mytdx` | `get_intraday_batch`，N 个独立会话（默认 3）并发 0x052D，每只全当天 ≈240 根，5,114 只约 52–58s |
+| 全量分钟（增量轮） | `mytdx` | `get_intraday_latest(count=3)`，每只只取最新 3 根；**请求数不变**（TDX 无批量分钟端点），传输量 ≈479KB/轮（修复轮 ≈39MB），实测 40.7s |
 | 五档盘口 | `mytdx` | 0x0547，单批 ≤100 只 |
 | 除权因子 | 无（故意不接） | 本地 CSV 已是前复权，再声明 adj_factor 会二次复权 |
 | 财务数据 / 基本面 | 上游 TickFlow | None 档不可用，未接 |
