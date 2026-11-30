@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 模板：把 __PROJ__ 换成项目绝对路径后放到 ~/Library/LaunchAgents/com.army.tsp-local-kline.plist
+     启用: launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.army.tsp-local-kline.plist
+     验证: launchctl print gui/$(id -u)/com.army.tsp-local-kline | head -20
+     停用: launchctl bootout gui/$(id -u)/com.army.tsp-local-kline -->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.army.tsp-local-kline</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>__PROJ__/scripts_local/sync_local_kline.sh</string>
+  </array>
+  <key>WorkingDirectory</key>
+  <string>__PROJ__</string>
+  <key>StartCalendarInterval</key>
+  <array>
+    <dict><key>Weekday</key><integer>1</integer><key>Hour</key><integer>15</integer><key>Minute</key><integer>50</integer></dict>
+    <dict><key>Weekday</key><integer>2</integer><key>Hour</key><integer>15</integer><key>Minute</key><integer>50</integer></dict>
+    <dict><key>Weekday</key><integer>3</integer><key>Hour</key><integer>15</integer><key>Minute</key><integer>50</integer></dict>
+    <dict><key>Weekday</key><integer>4</integer><key>Hour</key><integer>15</integer><key>Minute</key><integer>50</integer></dict>
+    <dict><key>Weekday</key><integer>5</integer><key>Hour</key><integer>15</integer><key>Minute</key><integer>50</integer></dict>
+  </array>
+  <key>RunAtLoad</key>
+  <false/>
+  <key>StandardOutPath</key>
+  <string>__PROJ__/logs/launchd.tsp-local-kline.out.log</string>
+  <key>StandardErrorPath</key>
+  <string>__PROJ__/logs/launchd.tsp-local-kline.err.log</string>
+</dict>
+</plist>

@@ -1,0 +1,18 @@
+# 本地K线 — 直接读宿主机通达信前复权 CSV (/hostkline), 零网络
+# 只声明 daily: 数据已是前复权价, 不声明 adj_factor(否则会被二次复权);
+# 实时/分钟/财务/指数/ETF 一律不声明 → 自动回退 TickFlow。
+
+name: local_kline
+display_name: "本地K线 (通达信CSV)"
+runtime: none
+entry: app.plugins.local_kline.provider:LocalKlineProvider
+check: app.plugins.local_kline.provider:availability
+datasets: [daily]
+description: |-
+  读取宿主机 `~/.hermes/data/kline/adj_*.csv`(只读挂载 `/hostkline`)，提供**股票日K**。
+  价格口径 = 前复权，volume 单位 = 手，amount = 元。零网络、零限流。
+  指数/ETF/实时行情/分钟K/财务表/除权因子不支持，未声明即自动回退 TickFlow。
+install_hint: "无需安装。确认 compose 已把 ~/.hermes/data/kline 挂到 /hostkline(只读)"
+usage_notes:
+  - "数据范围由本地 CSV 决定(当前 2016→最新交易日)，新数据靠 launchd com.army.tsp-local-kline 每日 15:50 增量导入"
+  - "本插件只服务「按需补齐/同步日K」；enriched 指标仍由面板统一计算"

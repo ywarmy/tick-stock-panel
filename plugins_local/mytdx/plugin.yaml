@@ -1,0 +1,21 @@
+# mytdx → TSP 数据源插件（实时行情 / 五档盘口 / 分钟K）
+# 宿主机跑 mytdx(原生 wheel 只有 macOS 版), 本插件经 HTTP 桥(:17801)取数。
+# 不声明 daily(由 local_kline 插件负责)/ adj_factor(本地已是前复权, 声明会二次复权)/
+# financial(五表映射重, 未做)。
+# full_minute(2026-11-30 起声明): 逐标的 0x052D 多会话并发, 供盘中分钟落盘服务修复轮。
+
+name: mytdx
+display_name: "mytdx (本地通达信直连)"
+runtime: none
+entry: app.plugins.mytdx.provider:MytdxProvider
+check: app.plugins.mytdx.provider:availability
+datasets: [realtime, depth5, minute, full_minute]
+description: |-
+  直连通达信行情服务器的本地 mytdx 网关（宿主机 launchd `com.army.tsp-mytdx-bridge`，端口 17801）。
+  提供**实时快照**（0x054C）、**五档盘口**（0x0547，5 档买卖）、**1m 分钟K**（按标的拉取）。
+  日K 由「本地K线」插件负责；除权因子/财务/全量分钟未声明（自动回退 TickFlow）。
+install_hint: "确认宿主机桥在跑：launchctl list | grep tsp-mytdx-bridge；探测 curl http://127.0.0.1:17801/health"
+usage_notes:
+  - "实时行情只覆盖面板需要的自选/监控池标的（按需补拉），不做全市场快照轮询"
+  - "五档盘口来自 0x0547 增量接口，单批 ≤100 只；收盘后为最后成交时刻的盘口"
+  - "分钟K 单标的 count≤9600（约 40 个交易日），按标的串行拉取，标的数多时较慢"

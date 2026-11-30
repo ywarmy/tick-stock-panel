@@ -1,0 +1,20 @@
+# 本地新增(不入 git)：把上游 docker-compose.yml 的本地构建改为使用 GHCR 现成多架构镜像。
+# 完整挂载(.env / tiers.yaml / data / host.docker.internal)沿用上游配置。
+services:
+  app:
+    # 2026-11-30：改用派生镜像 —— 上游 GHCR + mytdx linux wheel 固化进 /app/.venv
+    # （docker-mytdx/Dockerfile；wheel 换版本时 docker compose build app && up -d app）
+    image: tickflow-stock-panel:mytdx-0.5.16
+    build:
+      context: ./docker-mytdx
+      dockerfile: Dockerfile
+    volumes:
+      - ./data:/app/data
+      - ./tiers.yaml:/app/tiers.yaml:ro
+      - ./.env:/app/.env:ro
+      - ${CODEX_HOME_HOST:-${HOME}/.codex}:/root/.codex:ro
+      - ${HOSTKLINE_DIR:-${HOME}/.hermes/data/kline}:/hostkline:ro
+      - ./scripts_local:/scripts_local:ro
+      - ./plugins_local/local_kline:/app/app/plugins/local_kline:ro
+      - ./plugins_local/mytdx:/app/app/plugins/mytdx:ro
+      - ./vendor:/app/vendor:ro
