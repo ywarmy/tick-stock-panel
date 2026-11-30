@@ -105,6 +105,11 @@ curl -b cookies -X PUT localhost:3018/api/settings/preferences/realtime-monitor 
 # 分钟基准标记（缺少时行业分时会告警「基准未签约」）
 curl -b cookies -X POST localhost:3018/api/kline/minute-migrate
 
+# 收盘补分钟尾巴（补齐 14:56–15:00；盘中落盘按间隔跑，最后一轮常在 14:55）
+#   已完整时 0.1s 短路；工作日 15:05 由 Hermes cron 自动跑，launchd 模板见 scripts_local/launchd/
+./scripts_local/backfill_minute_host.sh
+./scripts_local/backfill_minute_host.sh --force     # 强制重跑（即使已到 15:00）
+
 # 导入 / 增量同步
 docker exec -w /app TickFlow_Stock_Panel /app/.venv/bin/python /scripts_local/import_local_kline.py --incremental
 ```

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 模板：把 __PROJ__ 换成项目绝对路径，放到 ~/Library/LaunchAgents/com.army.tsp-minute-backfill.plist
+     作用：工作日 15:05 补跑一轮 TSP 全量分钟落盘，补齐 14:56–15:00 尾巴（脚本内部幂等，已完整则 0.1s 短路）。
+     启用: launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.army.tsp-minute-backfill.plist
+     验证: launchctl print gui/$(id -u)/com.army.tsp-minute-backfill | head -20
+     停用: launchctl bootout gui/$(id -u) ~/Library/LaunchAgents/com.army.tsp-minute-backfill.plist
+     注：已同时存在 Hermes cron 任务（工作日 15:05，deliver=local）；两路并存安全，后跑的一路会短路。 -->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.army.tsp-minute-backfill</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>__PROJ__/scripts_local/backfill_minute_host.sh</string>
+  </array>
+  <key>WorkingDirectory</key>
+  <string>__PROJ__</string>
+  <key>StartCalendarInterval</key>
+  <array>
+    <dict><key>Weekday</key><integer>1</integer><key>Hour</key><integer>15</integer><key>Minute</key><integer>5</integer></dict>
+    <dict><key>Weekday</key><integer>2</integer><key>Hour</key><integer>15</integer><key>Minute</key><integer>5</integer></dict>
+    <dict><key>Weekday</key><integer>3</integer><key>Hour</key><integer>15</integer><key>Minute</key><integer>5</integer></dict>
+    <dict><key>Weekday</key><integer>4</integer><key>Hour</key><integer>15</integer><key>Minute</key><integer>5</integer></dict>
+    <dict><key>Weekday</key><integer>5</integer><key>Hour</key><integer>15</integer><key>Minute</key><integer>5</integer></dict>
+  </array>
+  <key>RunAtLoad</key>
+  <false/>
+  <key>StandardOutPath</key>
+  <string>__PROJ__/logs/launchd.tsp-minute-backfill.out.log</string>
+  <key>StandardErrorPath</key>
+  <string>__PROJ__/logs/launchd.tsp-minute-backfill.err.log</string>
+</dict>
+</plist>
