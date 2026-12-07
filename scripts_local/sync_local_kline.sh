@@ -34,7 +34,9 @@ trap 'rmdir "$LOCK"' EXIT INT TERM
   rc=$?
   printf '%s\n' "${IMPORT_OUT}"
   echo "[import rc=${rc}]"
-  new_rows="$(printf '%s\n' "${IMPORT_OUT}" | sed -n 's/.*incremental: rows after [0-9-]* -> \([0-9][0-9]*\).*/\1/p' | tail -1)"
+  # 2026-12-02: 增量行数日志改为 `incremental: rows >= <date> (replay Nd from <date>) -> N`，
+  # 这里放宽成正则只认尾部数字，避免日志文案变化后永远解析成 0 → 永不重启 → 面板读旧缓存。
+  new_rows="$(printf '%s\n' "${IMPORT_OUT}" | sed -n 's/.*incremental: .*-> *\([0-9][0-9]*\).*/\1/p' | tail -1)"
 
   if [ "${rc}" -eq 0 ] && [ "${new_rows:-0}" = "0" ]; then
     echo "[new_rows=0, skip restart]"

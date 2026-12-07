@@ -13,12 +13,15 @@ from __future__ import annotations
 import argparse
 import shutil
 import time
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import polars as pl
 
 SRC = Path("/hostkline")
+# 增量模式固定回看天数: 覆盖「盘中快照已写分区」造成的 cutoff 陷阱, 让收盘后的权威行能重导。
+# 3 天足够覆盖周末/节假日后的一次补导(幂等 merge-upsert, 重复跑不产生重复行)。
+REPLAY_DAYS = 3
 # 文件名 -> 交易所后缀
 FILES = {
     "adj_sh_main.csv": ".SH",
@@ -80,9 +83,12 @@ def main() -> None:
     if args.incremental:
         latest = max((p.name[5:] for p in enriched_dir.glob("date=*")), default=None) if enriched_dir.exists() else None
         if latest:
-            cutoff = date.fromisoformat(latest)
-            df = df.filter(pl.col("date") > cutoff)
-            log(f"incremental: rows after {latest} -> {df.height}")
+            # 2026-12-02: 固定回看 REPLAY_DAYS 天, 不再「严格晚于 enriched 最新日期」。
+            # 盘中实时快照会先把当天分区写进 kline_daily / kline_daily_enriched, 于是
+            # cutoff == 当天 → 收盘后 CSV 的权威行永远进不来, 分区长期停留在「盘中快照未定版」。
+            cutoff = date.fromisoformat(latest) - timedelta(days=REPLAY_DAYS)
+            df = df.filter(pl.col("date") >= cutoff)
+            log(f"incremental: rows >= {cutoff} (replay {REPLAY_DAYS}d from {latest}) -> {df.height}")
     else:
         stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         bak = data_dir / f"_bak_tickflow_{stamp}"
@@ -103,6 +109,23 @@ def main() -> None:
 
     t0 = time.time()
     if args.incremental:
+        # 重导窗口内的 enriched 分区可能是盘中快照派生物(或被同日快照覆盖) → 先移到备份,
+        # 否则 new_dates_only=True 见「日期已存在」直接跳过, 权威行永远不进 enriched。
+        if not df.is_empty():
+            stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+            bak = data_dir / f"_bak_enriched_replay_{stamp}"
+            moved = 0
+            for ds in sorted({d.isoformat() for d in df["date"].unique().to_list()}):
+                part = enriched_dir / f"date={ds}"
+                if part.exists():
+                    bak.mkdir(parents=True, exist_ok=True)
+                    shutil.move(str(part), str(bak / part.name))
+                    moved += 1
+            log(f"enriched replay: moved {moved} partition(s) -> {bak.name if moved else 'nothing'}")
+            # 只保留最近 2 份重导备份，避免每天累积
+            stale = sorted(data_dir.glob("_bak_enriched_replay_*"))[:-2]
+            for old in stale:
+                shutil.rmtree(old, ignore_errors=True)
         days = run_pipeline(data_dir=data_dir, new_dates_only=True)
     else:
         days = run_pipeline(data_dir=data_dir)
